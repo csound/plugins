@@ -1,4 +1,4 @@
-"""Keep Preview 2 file descriptors inside the plugin's private libc."""
+"""Keep Preview 3 file descriptors inside the plugin's private libc."""
 from pathlib import Path
 
 header = Path("libc-bottom-half/headers/public/wasi/libc-find-relpath.h")
@@ -7,13 +7,18 @@ marker = "#ifdef __cplusplus\n}\n#endif"
 assert text.count(marker) == 1
 text = text.replace(marker, """
 /* Resolve the engine's cwd, then map its preopen prefix to our descriptor
- * table. A Preview 2 libc fd is an index into that libc's private table;
- * copying the engine's fd skips initialization and can select another file. */
+ * table. Use a distinct C symbol so the linker always imports the engine's
+ * resolver, even when the plugin links its own getcwd implementation. */
+__attribute__((import_module("env"), import_name("__wasilibc_find_relpath_alloc")))
+extern int csound_engine_find_relpath_alloc(
+    const char *path, const char **abs, char **relative,
+    size_t *relative_len, int can_realloc);
+
 static inline int csound_plugin_find_relpath_alloc(
     const char *path, const char **abs, char **relative,
     size_t *relative_len, int can_realloc) {
-  if (__wasilibc_find_relpath_alloc(path, abs, relative, relative_len,
-                                   can_realloc) < 0)
+  if (csound_engine_find_relpath_alloc(path, abs, relative, relative_len,
+                                      can_realloc) < 0)
     return -1;
   const char *local_prefix;
   const char *local_relative;

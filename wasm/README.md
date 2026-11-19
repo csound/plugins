@@ -1,11 +1,11 @@
 # @csound/plugins
 
-WASI Preview 2 opcode plugins for Csound 7.
+WASI Preview 3 opcode plugins for Csound 7.
 
 | Entry point | Target | Samples | Assets |
 | --- | --- | --- | --- |
-| `@csound/plugins/wasm32` | wasm32-wasip2 | float | `chua.wasm`, etc. |
-| `@csound/plugins/wasm64` | wasm64-wasip2 | double | `chua-wasm64.wasm`, etc. |
+| `@csound/plugins/wasm32` | wasm32-wasip3 | float | `chua.wasm`, etc. |
+| `@csound/plugins/wasm64` | wasm64-wasip3 | double | `chua-wasm64.wasm`, etc. |
 
 `@csound/plugins` selects wasm32 float, matching the default browser engine.
 Each entry exports one `plugins` object. Both builds use the same plugin sources.
@@ -83,8 +83,8 @@ npm pack
 
 Nix pins the toolchain and builds both CMake targets with Ninja.
 Dependencies use static PIC builds for the matching pointer width. The engines
-use unshared WASM memory; Preview 2 has no pthread spawning ABI. Web Audio's
-shared transport buffers do not change the plugin memory type.
+use unshared Wasm memory, including when Web Audio uses shared transport
+buffers. Preview 3 lacks the parallel threads needed for background initialization.
 The C runtime imports the engine's allocator; it does not link its own heap.
 STK uses a separate libc++ build with C++ exceptions
 and a static WASM unwinder. Other C++ plugins keep exceptions disabled.
@@ -101,7 +101,7 @@ For each target, tests load all plugins together, render Chua and STK, compute a
 save and reload a PNG through the WASI filesystem. STK tests also cover loading
 it alone, overriding its wave path, and catching a missing-sample error.
 Packing runs the tests and includes the WASM files and their license notices.
-Each wasm64 plugin embeds its own Preview 2 adapter, so its WASI imports need
+Each wasm64 plugin embeds its own Preview 3 adapter, so its WASI imports need
 not be present in the engine. The private libc maps engine paths to its own
 file descriptors while following the engine's working directory.
 Tests use the upstream browser loader with each engine and check that it rejects
@@ -116,7 +116,6 @@ Check out the commit pinned in the WASM workflow, then run from this repository:
 ```sh
 export CSOUND_WASM_PACKAGE=/absolute/path/to/csound/platform/wasm-wasi
 bash wasm/scripts/prepare-csound.sh
-npm ci
 npm run build
 npm test
 npm pack

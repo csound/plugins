@@ -25,10 +25,15 @@ let
             "lib/csound-plugin-sdk.tar.gz" "lib/csound-wasm64-plugin-sdk.tar.gz"
           ];
     };
-  toolchainFile = if wasm64 then "wasi64-toolchain.nix" else "wasi-preview2-toolchain.nix";
-  toolchain = if builtins.pathExists "${wasmPackage}/src/${toolchainFile}"
-    then import "${wasmPackage}/src/${toolchainFile}" { inherit system pkgs; }
-    else throw "Preview 2 plugins require csound/csound#3556; set CSOUND_WASM_PACKAGE to its built platform/wasm-wasi directory until a matching @csound/wasm-bin is published.";
+  toolchainFile = if wasm64 then "wasi64-toolchain.nix" else "wasi-preview3-toolchain.nix";
+  target = if wasm64 then "wasm64-wasip3" else "wasm32-wasip3";
+  toolchain =
+    if !builtins.pathExists "${wasmPackage}/src/wasi-preview3-toolchain.nix" then
+      throw "Preview 3 plugins require csound/csound#3556. Set CSOUND_WASM_PACKAGE to its built platform/wasm-wasi directory until a matching @csound/wasm-bin is published."
+    else
+      let selected = import "${wasmPackage}/src/${toolchainFile}" { inherit system pkgs; };
+      in if selected.target == target then selected
+         else throw "Expected the ${target} toolchain, got ${selected.target}.";
   inherit (toolchain) pkgsWasm;
   suffix = pkgs.lib.optionalString wasm64 "-wasm64";
   wasi = toolchain.stdenv;
@@ -130,7 +135,7 @@ let
     dontStrip = true;
   };
 in wasiCxx.mkDerivation {
-  pname = "csound-plugins-${if wasm64 then "wasm64" else "wasm32"}-preview2";
+  pname = "csound-plugins-${if wasm64 then "wasm64" else "wasm32"}-preview3";
   version = (builtins.fromJSON (builtins.readFile ../package.json)).version;
   src = pkgs.lib.sourceByRegex ../. [
     "CMakeLists\\.txt"

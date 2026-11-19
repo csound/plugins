@@ -53,8 +53,8 @@ e
     }
     assert.deepEqual(errors, [], "every plugin must load without missing imports");
     assert.ok(api.csoundGetVersion() >= 7000 && api.csoundGetVersion() < 8000);
-    assert.equal(api.csoundGetSizeOfMYFLT(), Samples.BYTES_PER_ELEMENT);
-    assert.equal(api.csoundGetSizeOfCsDouble(), Samples.BYTES_PER_ELEMENT);
+    assert.equal(api.csoundGetSizeOfCsFloat(), Samples.BYTES_PER_ELEMENT);
+    assert.equal(api.csoundGetSizeOfCsDouble(), 8);
     const csound = api.csoundCreate();
     try {
       await prepare(api, csound);
@@ -62,7 +62,8 @@ e
       assert.equal(api.csoundStart(csound), 0);
       let peak = 0;
       let blocks = 0;
-      while (api.csoundPerformKsmps(csound) === 0) {
+      let status;
+      while ((status = api.csoundPerformKsmps(csound)) === 0) {
         const samples = new Samples(api.getMemory().buffer, api.csoundGetSpout(csound), 32);
         for (const sample of samples) {
           assert.ok(Number.isFinite(sample), "audio samples must be finite");
@@ -70,6 +71,7 @@ e
         }
         assert.ok(++blocks < 100, "score must finish");
       }
+      assert.ok(status > 0, `Csound stopped with status ${status}`);
       assert.ok(blocks > 0);
       await check(api, csound, peak);
     } finally {
@@ -81,6 +83,10 @@ e
     for (const bytes of binaries) {
       const module = await WebAssembly.compile(bytes);
       const imports = WebAssembly.Module.imports(module);
+      for (const { module: namespace } of imports) {
+        if (namespace.startsWith("wasi"))
+          assert.match(namespace, /^wasi:[^@]+@0\.3\.\d+$/, "expected a Preview 3 import");
+      }
       const exports = WebAssembly.Module.exports(module);
       assert.ok(WebAssembly.Module.customSections(module, "dylink.0").length > 0);
       assert.ok(imports.some(({ kind, name }) => kind === "memory" && name === "memory"));
@@ -226,6 +232,7 @@ e
         assert.equal(api.csoundGetControlChannel(csound, "green"), 0);
         const bytes = await api.readFile(csound, "/project/roundtrip.png");
         assert.deepEqual([...bytes.slice(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+        assert.equal(api.pathExists(csound, "/roundtrip.png"), false);
       },
       binaries,
       async (api, csound) => {

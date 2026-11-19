@@ -14,6 +14,6 @@ for target in wasm32 wasm64; do
   fi
   nix-build "$source" --argstr moduleKind browser -o "result-plugin-$target"
   for file in "$name.wasm" "$name.wasm.z" "$name-plugin-sdk.tar.gz"; do
-    cp "result-plugin-$target/lib/$file" "lib/$file"
+    install -m 644 "result-plugin-$target/lib/$file" "lib/$file"
   done
 done

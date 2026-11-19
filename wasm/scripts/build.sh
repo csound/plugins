@@ -7,7 +7,7 @@ if [[ -n "${NIX_SYSTEM:-}" ]]; then
   args+=(--argstr system "$NIX_SYSTEM")
 fi
 if [[ -n "${CSOUND_WASM_PACKAGE:-}" ]]; then
-  args+=(--argstr csoundWasmPackage "$CSOUND_WASM_PACKAGE")
+  args+=(--argstr csoundWasmPackage "$(cd -- "$CSOUND_WASM_PACKAGE" && pwd -P)")
 fi
 staging=$(mktemp -d .wasm-dist.XXXXXX)
 trap 'rm -rf "$staging"' EXIT
