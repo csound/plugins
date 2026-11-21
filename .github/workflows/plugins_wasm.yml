@@ -17,23 +17,33 @@ concurrency:
 jobs:
   package:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # A cold build can compile the pinned Preview 3 LLVM toolchain.
+    timeout-minutes: 360
+    env:
+      CSOUND_WASM_PACKAGE: ${{ github.workspace }}/.csound/platform/wasm-wasi
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-node@v7.1.0
         with:
-          node-version: 22
-          cache: npm
+          node-version: 24
       - uses: cachix/install-nix-action@v31.11.1
       - uses: cachix/cachix-action@v17
         with:
           name: csound
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
           skipPush: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
-      - name: Install JS dependencies
-        run: npm ci
+      # Depends on csound/csound#3556. Replace this checkout with published
+      # package pins once the matching browser and wasm-bin releases exist.
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: hlolli/csound
+          ref: 1b7028d766693e51bb33118d2193ab0361d62524
+          path: .csound
+          persist-credentials: false
+      - name: Build the upstream Preview 3 engines and SDKs
+        run: bash wasm/scripts/prepare-csound.sh
       - name: Build WASM plugins with CMake and Nix
         run: npm run build
       - name: Test and pack
