@@ -17,7 +17,8 @@ concurrency:
 jobs:
   package:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    # A cold build can compile the pinned Preview 3 LLVM toolchain.
+    timeout-minutes: 360
     env:
       CSOUND_WASM_PACKAGE: ${{ github.workspace }}/.csound/platform/wasm-wasi
     steps:
